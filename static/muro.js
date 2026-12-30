@@ -1,50 +1,62 @@
-﻿let boton = document.querySelector("button");
-let lista = document.querySelector("ul");
+﻿const lista = document.querySelector("#lista");
+const formulario = document.querySelector("#formulario");
 
-async function cargarRecados() {
-  let respuesta = await fetch("/api/recados/");
-  let recados = await respuesta.json();
-  lista.innerHTML = "";
-
-  recados.forEach((recado) => {
-    let item = document.createElement("li");
-    item.innerHTML = `<strong>${recado.autor}:</strong> ${recado.texto} `;
-
-    let btnLike = document.createElement("button");
-    btnLike.textContent = `\u2764\uFE0F ${recado.likes}`;
-    btnLike.addEventListener("click", async () => {
-      let res = await fetch(`/api/recados/${recado.id}/like/`, {
-        method: "POST",
-      });
-      if (res.ok) {
-        cargarRecados();
-      }
-    });
-
-    item.appendChild(btnLike);
-    lista.appendChild(item);
-  });
+// Pide a PokeAPI la imagen del Pokémon
+async function imagenDe(pokemon) {
+    const respuesta = await fetch(`https://pokeapi.co/api/v2/pokemon/${pokemon}`);
+    if (!respuesta.ok) {
+        return "";
+    }
+    const datos = await respuesta.json();
+    return datos.sprites.front_default;
 }
 
-boton.addEventListener("click", async () => {
-  let autor = prompt("\u00BFQui\u00E9n escribe el recado?") || "An\u00F3nimo";
-  let texto = prompt("Escribe tu recado");
-
-  if (texto && texto.trim() !== "") {
-    let res = await fetch("/api/recados/", {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-      },
-      body: JSON.stringify({ autor: autor, texto: texto }),
-    });
-
-    if (res.ok) {
-      cargarRecados();
-    } else {
-      alert("El recado no es v\u00E1lido (revisa que no est\u00E9 vac\u00EDo ni pase de 280 caracteres).");
+// Pide los recados a la API del muro y los dibuja
+async function cargarRecados() {
+    const respuesta = await fetch("/api/recados/");
+    const recados = await respuesta.json();
+    lista.innerHTML = "";
+    for (const recado of recados) {
+        const li = document.createElement("li");
+        const img = document.createElement("img");
+        img.src = await imagenDe(recado.avatar);
+        img.alt = recado.avatar;
+        const autor = document.createElement("b");
+        autor.textContent = recado.autor + ": ";
+        const texto = document.createElement("span");
+        texto.textContent = recado.texto;
+        const boton = document.createElement("button");
+        boton.className = "like";
+        boton.textContent = "♥ " + recado.likes;
+        boton.addEventListener("click", async () => {
+            await fetch(`/api/recados/${recado.id}/like/`, { method: "POST" });
+            cargarRecados();
+        });
+        li.append(img, document.createElement("br"), autor, texto);
+        li.append(document.createElement("br"), boton);
+        lista.append(li);
     }
-  }
+}
+
+// Publica un recado nuevo
+formulario.addEventListener("submit", async (evento) => {
+    evento.preventDefault();
+    const nuevo = {
+        autor: document.querySelector("#autor").value,
+        texto: document.querySelector("#texto").value,
+        avatar: document.querySelector("#avatar").value || "pikachu",
+    };
+    const respuesta = await fetch("/api/recados/", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(nuevo),
+    });
+    if (respuesta.ok) {
+        document.querySelector("#texto").value = "";
+        cargarRecados();
+    } else {
+        alert("El recado no es válido (vacío o de más de 280 letras).");
+    }
 });
 
 cargarRecados();
